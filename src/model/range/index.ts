@@ -8,13 +8,15 @@ import type { DomNode, HookMap } from '@src/types';
 import type Hook from '@src/util/hook';
 import HighlightSource from '@src/model/source/index';
 import { ERROR } from '@src/types';
-import { getDomRange, removeSelection } from '@src/model/range/selection';
+import { getDomRange, removeSelection, restoreSelection } from '@src/model/range/selection';
 import uuid from '@src/util/uuid';
 import { getDomMeta, formatDomNode } from '@src/model/range/dom';
 import { eventEmitter, INTERNAL_ERROR_EVENT } from '@src/util/const';
 
 class HighlightRange {
     static removeDomRange = removeSelection;
+
+    static restoreDomRange = restoreSelection;
 
     start: DomNode;
 
@@ -33,12 +35,23 @@ class HighlightRange {
             });
         }
 
-        this.start = formatDomNode(start);
-        this.end = formatDomNode(end);
+        this.start = formatDomNode(start, true);
+        this.end = formatDomNode(end, false);
         this.text = text;
         this.frozen = frozen;
         this.id = id;
     }
+
+    isValid = (): boolean => {
+        if (!this.start.$node || !this.end.$node) {
+            return false;
+        }
+
+        // the boundaries may be reversed after being converted to text nodes
+        const position = this.start.$node.compareDocumentPosition(this.end.$node);
+
+        return this.start.$node === this.end.$node || !!(position & this.start.$node.DOCUMENT_POSITION_FOLLOWING);
+    };
 
     static fromSelection(idHook: Hook<string>) {
         const range = getDomRange();
